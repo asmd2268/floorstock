@@ -92,7 +92,16 @@ export function itemFormHtml(d, s) {
     + `<div id="si-errors" style="color:#b00020;margin-top:8px"></div></div>`;
 }
 
-export const nameListHtml = (kind, rows, withDesc) => `<div id="si-names">${rows.map((r) => `<div style="display:flex;gap:6px;margin-bottom:6px" data-rid="${esc(r.id)}"><input data-f="name" value="${esc(r.name)}" maxlength="60" style="flex:1">${withDesc ? `<input data-f="desc" value="${esc(r.desc || '')}" maxlength="120" placeholder="${esc(bi('Description', 'وصف'))}" style="flex:1">` : ''}${btn('rm-name', '🗑', 'bg', `data-rid="${esc(r.id)}"`)}</div>`).join('')}</div>${btn('add-name', `+ ${bi('Add', 'إضافة')}`)}`;
+/* One editable row. The only element carrying data-rid besides the row itself is its delete
+   button, so readers must select the rows as direct children of #si-names. */
+export const nameRowHtml = (r, withDesc) => `<div style="display:flex;gap:6px;margin-bottom:6px" data-rid="${esc(r.id)}">`
+  + `<input data-f="name" value="${esc(r.name || '')}" maxlength="60" placeholder="${esc(withDesc ? bi('Cabinet name', 'اسم الدولاب') : bi('Group name', 'اسم المجموعة'))}" style="flex:1;min-width:0">`
+  + (withDesc ? `<input data-f="desc" value="${esc(r.desc || '')}" maxlength="120" placeholder="${esc(bi('Description (optional)', 'الوصف (اختياري)'))}" style="flex:1;min-width:0">` : '')
+  + `${btn('rm-name', '🗑', 'bg', `data-rid="${esc(r.id)}"`)}</div>`;
+
+export const nameListHtml = (kind, rows, withDesc) => (withDesc
+  ? `<p class="ssub">${bi('First field: cabinet name. Second field: description (optional).', 'الخانة الأولى: اسم الدولاب. الخانة الثانية: الوصف (اختياري).')}</p>` : '')
+  + `<div id="si-names">${rows.map((r) => nameRowHtml(r, withDesc)).join('')}</div>${btn('add-name', `+ ${bi('Add', 'إضافة')}`)}`;
 
 export const settingsHtml = (settings) => `<p class="ssub">${bi('Name and code are always required. Choose what else must be filled in for every item in this department.', 'الاسم والكود إلزاميان دائماً. اختر ما يلزم تعبئته أيضاً لكل صنف في هذا القسم.')}</p>`
   + REQUIRABLE.map((k) => `<label style="display:block;margin:6px 0"><input type="checkbox" data-req="${k}"${settings.required[k] ? ' checked' : ''}> ${FIELD_LABEL[k]}</label>`).join('');

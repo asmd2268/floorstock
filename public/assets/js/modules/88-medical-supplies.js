@@ -11,7 +11,7 @@ import {
   assignCabinet, printSections, applyImport,
 } from '../core/medical-supplies-model.js?v=1697923431';
 import * as store from '../core/medical-supplies-store.js?v=73d5444fde';
-import * as V from '../core/medical-supplies-views.js?v=8bbefffcd7';
+import * as V from '../core/medical-supplies-views.js?v=3138068ad1';
 import { listHtml, qrSheetHtml, PRINT_CSS } from '../core/medical-supplies-print.js?v=5e9d0c18c6';
 import { buildWorkbook, readWorkbookFile } from '../core/medical-supplies-excel.js?v=e43b5ff0f3';
 
@@ -152,7 +152,7 @@ function openNames(kind) {
   el('si-modal').dataset.kind = kind;
 }
 async function saveNames(kind) {
-  const rows = [...document.querySelectorAll('#si-names [data-rid]')].map((r) => ({
+  const rows = [...document.querySelectorAll('#si-names > [data-rid]')].map((r) => ({
     id: r.dataset.rid, name: r.querySelector('[data-f="name"]').value.trim(), desc: (r.querySelector('[data-f="desc"]') || { value: '' }).value.trim(),
   })).filter((r) => r.name);
   const names = rows.map((r) => r.name.toLowerCase());
@@ -265,10 +265,7 @@ installActions(document.body, {
   cabinets: () => openNames('cabinet'),
   'add-name': () => {
     const box = el('si-names'); const kind = el('si-modal').dataset.kind;
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:6px;margin-bottom:6px'; row.dataset.rid = newId(kind === 'group' ? 'g' : 'c');
-    row.innerHTML = `<input data-f="name" maxlength="60" style="flex:1">${kind === 'cabinet' ? `<input data-f="desc" maxlength="120" style="flex:1">` : ''}<button type="button" class="btn bg bsm" data-sact="rm-name" data-rid="${row.dataset.rid}">🗑</button>`;
-    box.appendChild(row);
+    box.insertAdjacentHTML('beforeend', V.nameRowHtml({ id: newId(kind === 'group' ? 'g' : 'c'), name: '' }, kind === 'cabinet'));
   },
   'rm-name': (b) => { const row = document.querySelector(`#si-names [data-rid="${b.dataset.rid}"]`); if (row) row.remove(); },
   'save-group': () => saveNames('group'),
