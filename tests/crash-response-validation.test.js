@@ -91,3 +91,58 @@ test('only batches with both a date and a quantity can be deducted from', () => 
   assert.equal(quantityAtExpiry(mixed, '2026-06-01T10:00:00Z'), 3, 'a timestamp still names its day');
   assert.equal(quantityAtExpiry(mixed, '2030-01-01'), 0);
 });
+
+/* ---- a report larger than the date it names: the pharmacist spreads it ---- */
+import { reportedBatchFallsShort, suggestSplit } from '../public/assets/js/core/crash-response-validation.js';
+
+const bicarb = () => item({ id: 'i9', name: 'Sodium Bicarbonate', qty: 2, present: 2, batches: [{ expiry: '2028-01-30', qty: 1 }, { expiry: '2027-12-31', qty: 1 }] });
+const splitPlan = (over = {}) => plan({
+  reportedQty: 2, removeQty: 2, qty: 2, expiry: '2029-01-31', sourceExpiry: '2028-01-30',
+  sources: [{ expiry: '2028-01-30', qty: 1 }, { expiry: '2027-12-31', qty: 1 }], ...over,
+});
+const checkSplit = (p, it) => check(p, it, { quantityAtDate: (date) => quantityAtExpiry(it, date) });
+
+test('the original refusal still stands when no batches are named', () => {
+  const outcome = check(plan({ reportedQty: 2, removeQty: 2, qty: 2, sourceExpiry: '2028-01-30' }), bicarb());
+  assert.match(outcome.error, /no longer has enough quantity/);
+});
+
+test('the same line is accepted once the quantity is spread over the batches it came from', () => {
+  const outcome = checkSplit(splitPlan(), bicarb());
+  assert.equal(outcome.error, '');
+  assert.equal(outcome.result, 2, '2 present − 2 used + 2 replaced');
+});
+
+test('parts must add up to the reported quantity and each must fit its batch', () => {
+  assert.match(checkSplit(splitPlan({ sources: [{ expiry: '2028-01-30', qty: 1 }] }), bicarb()).error, /add up to 1, but 2 was reported/);
+  assert.match(checkSplit(splitPlan({ sources: [{ expiry: '2028-01-30', qty: 2 }] }), bicarb()).error, /Batch 2028-01-30 holds only 1/);
+  assert.match(checkSplit(splitPlan({ sources: [{ expiry: '2030-01-01', qty: 1 }, { expiry: '2028-01-30', qty: 1 }] }), bicarb()).error, /Batch 2030-01-01 holds only 0/);
+});
+
+test('the other refusals still apply to a split line', () => {
+  assert.match(checkSplit(splitPlan({ qty: 2, expiry: '' }), bicarb()).error, /requires an expiry date/);
+  assert.match(checkSplit(splitPlan({ qty: 3 }), bicarb()).error, /exceeds standard 2/);
+});
+
+test('parts are ignored for a medicine marked unavailable and for a report already deducted', () => {
+  assert.equal(checkSplit(splitPlan({ unavailable: true, qty: 0, expiry: '' }), bicarb()).error, '');
+  const deducted = check(splitPlan({ qty: 0, expiry: '', sources: [{ expiry: '2030-01-01', qty: 2 }] }), bicarb(), { alreadyDeducted: true });
+  assert.equal(deducted.error, '');
+});
+
+test('the split is offered only when the reported date cannot cover the report', () => {
+  assert.equal(reportedBatchFallsShort(bicarb(), '2028-01-30', 2), true);
+  assert.equal(reportedBatchFallsShort(bicarb(), '2028-01-30', 1), false);
+  assert.equal(reportedBatchFallsShort(item({ batches: [] }), '', 2), false, 'undated carts keep the old path');
+  assert.equal(reportedBatchFallsShort(bicarb(), '', 2), false, 'no reported date: the existing picker handles it');
+});
+
+test('the suggested split starts at the reported date, then the earliest others', () => {
+  assert.deepEqual(suggestSplit(bicarb(), '2028-01-30', 2), [
+    { expiry: '2028-01-30', held: 1, qty: 1 },
+    { expiry: '2027-12-31', held: 1, qty: 1 },
+  ]);
+  const three = item({ batches: [{ expiry: '2027-03-01', qty: 5 }, { expiry: '2026-01-01', qty: 1 }, { expiry: '2028-06-01', qty: 1 }] });
+  assert.deepEqual(suggestSplit(three, '2028-06-01', 3).map((r) => [r.expiry, r.qty]), [['2028-06-01', 1], ['2026-01-01', 1], ['2027-03-01', 1]]);
+  assert.equal(suggestSplit(three, '2028-06-01', 99).reduce((sum, r) => sum + r.qty, 0), 7, 'never more than the cart holds');
+});

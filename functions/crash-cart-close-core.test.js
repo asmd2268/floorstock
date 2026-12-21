@@ -107,3 +107,76 @@ test('nothing is mutated in place: a refused close leaves the inputs untouched',
   assert.throws(() => core.closeCrashCartReport(input));
   assert.equal(JSON.stringify(input.carts), before);
 });
+
+/* The case that blocked a real answer: the medicine sits under two dates, one unit
+   each, and the department reported two units against one of the dates. */
+function twoDates(overrides) {
+  return fixture(Object.assign({
+    carts: [{
+      id: 'cart1', seal: 'OLD', items: [
+        { id: 'i1', name: 'Sodium Bicarbonate', qty: 2, present: 2, batches: [{ expiry: '2028-01-30', qty: 1 }, { expiry: '2027-12-31', qty: 1 }] },
+      ],
+    }],
+    reports: [{ id: 'r1', cartId: 'cart1', status: 'pending', consumed: [{ itemId: 'i1', qty: 2, reportedExpiry: '2028-01-30' }] }],
+  }, overrides));
+}
+
+test('without batches named, a report larger than its date still cannot be answered (unchanged behaviour)', () => {
+  assert.throws(() => core.closeCrashCartReport(twoDates({
+    rows: [{ itemId: 'i1', removeQty: 2, sourceExpiry: '2028-01-30', qty: 2, expiry: '2029-01-31' }],
+  })), /holds 1, which is less than the 2/);
+});
+
+test('a deduction can be spread over the batches it really came from', () => {
+  const result = core.closeCrashCartReport(twoDates({
+    rows: [{
+      itemId: 'i1', removeQty: 2, sourceExpiry: '2028-01-30', qty: 2, expiry: '2029-01-31',
+      sources: [{ expiry: '2028-01-30', qty: 1 }, { expiry: '2027-12-31', qty: 1 }],
+    }],
+  }));
+  const item = result.cart.items[0];
+  assert.deepEqual(item.batches.map((b) => [b.expiry, b.qty]), [['2029-01-31', 2]]);
+  assert.equal(item.present, 2);
+  assert.deepEqual(result.replacements[0].sources, [{ expiry: '2028-01-30', qty: 1 }, { expiry: '2027-12-31', qty: 1 }]);
+  assert.equal(result.replacements[0].reportedQty, 2);
+  assert.equal(result.replacements[0].sourceExpiry, '2028-01-30', 'older readers still find a single date');
+});
+
+test('the parts must add up to the quantity being deducted', () => {
+  assert.throws(() => core.closeCrashCartReport(twoDates({
+    rows: [{ itemId: 'i1', removeQty: 2, sourceExpiry: '2028-01-30', qty: 2, expiry: '2029-01-31', sources: [{ expiry: '2028-01-30', qty: 1 }] }],
+  })), /add up to 1, but the quantity being deducted is 2/);
+});
+
+test('every part is checked against its own batch, and a refusal leaves the cart untouched', () => {
+  const input = twoDates({
+    rows: [{ itemId: 'i1', removeQty: 2, sourceExpiry: '', qty: 2, expiry: '2029-01-31', sources: [{ expiry: '2028-01-30', qty: 2 }] }],
+  });
+  const before = JSON.stringify(input.carts);
+  assert.throws(() => core.closeCrashCartReport(input), /holds 1, which is less than the 2/);
+  assert.equal(JSON.stringify(input.carts), before);
+});
+
+test('repeated dates in the parts are merged, not counted twice against the same stock', () => {
+  assert.deepEqual(core.cleanSources([{ expiry: '2028-01-30', qty: 1 }, { expiry: '2028-01-30', qty: 1 }, { expiry: '2027-12-31', qty: 0 }], 'X'), [{ expiry: '2028-01-30', qty: 2 }]);
+  assert.throws(() => core.closeCrashCartReport(twoDates({
+    rows: [{ itemId: 'i1', removeQty: 2, sourceExpiry: '', qty: 0, expiry: '', sources: [{ expiry: '2028-01-30', qty: 1 }, { expiry: '2028-01-30', qty: 1 }] }],
+  })), /holds 1, which is less than the 2/);
+});
+
+test('parts with a negative quantity, a missing date, or too many entries are refused', () => {
+  assert.throws(() => core.cleanSources([{ expiry: '2028-01-30', qty: -1 }], 'X'), /cannot be negative/);
+  assert.throws(() => core.cleanSources([{ expiry: '', qty: 1 }], 'X'), /needs an expiry date/);
+  assert.throws(() => core.cleanSources(Array.from({ length: 21 }, (_, i) => ({ expiry: `2028-01-${String(i + 1).padStart(2, '0')}`, qty: 1 })), 'X'), /too many batches/);
+  assert.equal(core.cleanSources([], 'X'), null);
+  assert.equal(core.cleanSources(undefined, 'X'), null);
+});
+
+test('parts are ignored when nothing is being deducted (already deducted at report time)', () => {
+  const result = core.closeCrashCartReport(twoDates({
+    reports: [{ id: 'r1', cartId: 'cart1', status: 'pending', inventoryDeductedAtReport: true, consumed: [{ itemId: 'i1', qty: 2, reportedExpiry: '2028-01-30' }] }],
+    rows: [{ itemId: 'i1', removeQty: 2, sourceExpiry: '', qty: 0, expiry: '', sources: [{ expiry: '2028-01-30', qty: 2 }] }],
+  }));
+  assert.equal(result.cart.items[0].batches.length, 2, 'nothing taken off a second time');
+  assert.equal(result.replacements[0].sources, undefined);
+});
