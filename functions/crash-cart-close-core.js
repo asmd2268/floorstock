@@ -97,7 +97,9 @@ function itemTotalFromBatches(item) {
 
 /* rows: what the pharmacist decided, one per cart item they touched
      itemId        the cart item
-     unavailable   true  -> nothing replaced; the cart stays short of it
+     unavailable   true  -> nothing replaced; the cart stays short of it. What the
+                   department used still leaves the cart, so removeQty and the
+                   batch it comes off apply to this row exactly as to any other.
      sourceExpiry  the batch the reported quantity comes off (when not deducted
                    at report time)
      removeQty     how much to take off that batch
@@ -129,7 +131,10 @@ function closeCrashCartReport({ carts, reports, reportId, seal, note, rows, acto
 
     const unavailable = row.unavailable === true;
     const replacementQty = unavailable ? 0 : number(row.qty);
-    const removeQty = alreadyDeducted || unavailable ? 0 : number(row.removeQty);
+    /* An unavailable medicine is not replaced, but the units the department used are still gone from
+       the cart. A line that names nothing to take off (removeQty 0: a medicine left untouched)
+       deducts nothing. */
+    const removeQty = alreadyDeducted ? 0 : number(row.removeQty);
     if (replacementQty < 0) throw new Error(`${item.name || 'Medicine'}: a replacement quantity cannot be negative.`);
 
     let sources = null;

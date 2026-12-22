@@ -51,7 +51,7 @@ test('a result above the cart standard is refused', () => {
   })), /above the cart standard/);
 });
 
-test('a replacement without a date is refused, and an unavailable item needs neither', () => {
+test('a replacement without a date is refused, and an unavailable item needs none and adds nothing', () => {
   assert.throws(() => core.closeCrashCartReport(fixture({
     rows: [{ itemId: 'i1', removeQty: 1, sourceExpiry: '2026-11-30', qty: 1, expiry: '' }],
   })), /needs an expiry date/);
@@ -60,7 +60,9 @@ test('a replacement without a date is refused, and an unavailable item needs nei
     rows: [{ itemId: 'i1', unavailable: true, removeQty: 1, sourceExpiry: '2026-11-30' }],
   }));
   const item = result.cart.items.find((row) => row.id === 'i1');
-  assert.equal(item.present, 2, 'nothing was removed or added');
+  /* Used units leave the cart even when nothing can replace them (this test once expected 2:
+     it dates from reports that were deducted when they were filed). */
+  assert.equal(item.present, 1, 'the used unit was removed, nothing was added');
   assert.equal(result.replacements[0].unavailable, true);
   assert.equal(result.replacements[0].qty, 0);
 });
@@ -179,4 +181,50 @@ test('parts are ignored when nothing is being deducted (already deducted at repo
   }));
   assert.equal(result.cart.items[0].batches.length, 2, 'nothing taken off a second time');
   assert.equal(result.replacements[0].sources, undefined);
+});
+
+/* "I have none of this medicine": nothing is put back, but what the department used still leaves the cart. */
+test('an unavailable medicine still has its used quantity taken off the cart, and nothing is added', () => {
+  const result = core.closeCrashCartReport(twoDates({
+    rows: [{ itemId: 'i1', unavailable: true, removeQty: 2, sourceExpiry: '2028-01-30', qty: 5, expiry: '2029-01-31',
+      sources: [{ expiry: '2028-01-30', qty: 1 }, { expiry: '2027-12-31', qty: 1 }] }],
+  }));
+  const item = result.cart.items[0];
+  assert.deepEqual(item.batches, []);
+  assert.equal(item.present, 0);
+  assert.equal(item.stockStatus, 'out_of_stock');
+  assert.equal(result.replacements[0].unavailable, true);
+  assert.equal(result.replacements[0].reportedQty, 2);
+  assert.equal(result.replacements[0].qty, 0, 'a replacement quantity sent with an unavailable line is ignored');
+});
+
+test('an unavailable medicine from a single batch deducts from that batch', () => {
+  const result = core.closeCrashCartReport(twoDates({
+    reports: [{ id: 'r1', cartId: 'cart1', status: 'pending', consumed: [{ itemId: 'i1', qty: 1, reportedExpiry: '2028-01-30' }] }],
+    rows: [{ itemId: 'i1', unavailable: true, removeQty: 1, sourceExpiry: '2028-01-30', qty: 0, expiry: '' }],
+  }));
+  assert.deepEqual(result.cart.items[0].batches.map((b) => [b.expiry, b.qty]), [['2027-12-31', 1]]);
+  assert.equal(result.cart.items[0].present, 1);
+});
+
+test('a medicine left untouched (nothing to remove) changes nothing', () => {
+  const result = core.closeCrashCartReport(twoDates({
+    rows: [{ itemId: 'i1', unavailable: true, removeQty: 0, sourceExpiry: '', qty: 0, expiry: '' }],
+  }));
+  assert.equal(result.cart.items[0].present, 2);
+  assert.equal(result.replacements[0].reportedQty, 0);
+});
+
+test('an unavailable line that removes something must say which batch', () => {
+  assert.throws(() => core.closeCrashCartReport(twoDates({
+    rows: [{ itemId: 'i1', unavailable: true, removeQty: 2, sourceExpiry: '', qty: 0, expiry: '' }],
+  })), /choose the batch/);
+});
+
+test('an unavailable line is not deducted again when the report already deducted at report time', () => {
+  const result = core.closeCrashCartReport(twoDates({
+    reports: [{ id: 'r1', cartId: 'cart1', status: 'pending', inventoryDeductedAtReport: true, consumed: [{ itemId: 'i1', qty: 2, reportedExpiry: '2028-01-30' }] }],
+    rows: [{ itemId: 'i1', unavailable: true, removeQty: 2, sourceExpiry: '2028-01-30', qty: 0, expiry: '' }],
+  }));
+  assert.equal(result.cart.items[0].batches.length, 2);
 });

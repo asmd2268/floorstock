@@ -72,8 +72,8 @@ test('a report already deducted at reporting time removes nothing more', () => {
   assert.equal(outcome.result, 4, 'nothing is taken off a second time');
 });
 
-test('a medicine the pharmacy has none of is recorded without any batch demands', () => {
-  const outcome = check(plan({ unavailable: true, qty: 0, expiry: '', sourceExpiry: '' }), item());
+test('a medicine left untouched is recorded without any batch demands', () => {
+  const outcome = check(plan({ unavailable: true, reportedQty: 0, removeQty: 0, qty: 0, expiry: '', sourceExpiry: '' }), item());
   assert.equal(outcome.error, '');
 });
 
@@ -124,8 +124,17 @@ test('the other refusals still apply to a split line', () => {
   assert.match(checkSplit(splitPlan({ qty: 3 }), bicarb()).error, /exceeds standard 2/);
 });
 
-test('parts are ignored for a medicine marked unavailable and for a report already deducted', () => {
-  assert.equal(checkSplit(splitPlan({ unavailable: true, qty: 0, expiry: '' }), bicarb()).error, '');
+test('a medicine marked unavailable still has to take what was used off a batch that holds it', () => {
+  const none = { unavailable: true, qty: 0, expiry: '' };
+  assert.equal(checkSplit(splitPlan(none), bicarb()).error, '', 'spread over both batches, nothing replaced');
+  assert.equal(checkSplit(splitPlan(none), bicarb()).result, 0, 'the cart stays short: 2 present - 2 used');
+  assert.match(check(plan({ reportedQty: 2, removeQty: 2, ...none, sourceExpiry: '' }), bicarb()).error, /Choose the batch/);
+  assert.match(check(plan({ reportedQty: 2, removeQty: 2, ...none, sourceExpiry: '2028-01-30' }), bicarb()).error, /no longer has enough quantity/);
+  /* a medicine left untouched removes nothing and needs no batch */
+  assert.equal(check(plan({ reportedQty: 0, removeQty: 0, ...none, sourceExpiry: '' }), bicarb()).error, '');
+});
+
+test('parts are ignored for a report already deducted at report time', () => {
   const deducted = check(splitPlan({ qty: 0, expiry: '', sources: [{ expiry: '2030-01-01', qty: 2 }] }), bicarb(), { alreadyDeducted: true });
   assert.equal(deducted.error, '');
 });

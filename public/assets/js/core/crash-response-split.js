@@ -9,17 +9,17 @@
 
    No DOM access of its own: callers pass the inputs they found, and the `esc`
    they already use, so every function here is testable with plain objects. */
-import { dateKey, datedBatches, quantityAtExpiry, reportedBatchFallsShort, suggestSplit } from './crash-response-validation.js?v=61431703c5';
+import { dateKey, datedBatches, quantityAtExpiry, reportedBatchFallsShort, suggestSplit } from './crash-response-validation.js?v=6fb0e48fbb';
 
 const num = (value) => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
 
 /* The panel of per-batch quantity inputs, or '' when the reported date still
    covers the report (the usual case, which keeps the screen exactly as it was). */
-export function splitPanelHtml(item, reportedExpiry, reportedQty, { esc, disabled = false } = {}) {
+export function splitPanelHtml(item, reportedExpiry, reportedQty, { esc } = {}) {
   if (!reportedBatchFallsShort(item, reportedExpiry, reportedQty)) return '';
   const date = dateKey(reportedExpiry);
   const have = quantityAtExpiry(item, date);
-  const rows = suggestSplit(item, reportedExpiry, reportedQty).map((part) => `<label class="fhint" style="display:flex;gap:6px;align-items:center;margin-top:3px"><span style="min-width:96px">${esc(part.expiry)} (${part.held})</span><input class="ccc-split-qty" type="number" min="0" max="${part.held}" step="any" value="${part.qty}" data-date="${esc(part.expiry)}" style="width:72px" ${disabled ? 'disabled' : ''} data-inputact="ccCrashResponsePreview"></label>`).join('');
+  const rows = suggestSplit(item, reportedExpiry, reportedQty).map((part) => `<label class="fhint" style="display:flex;gap:6px;align-items:center;margin-top:3px"><span style="min-width:96px">${esc(part.expiry)} (${part.held})</span><input class="ccc-split-qty" type="number" min="0" max="${part.held}" step="any" value="${part.qty}" data-date="${esc(part.expiry)}" style="width:72px" data-inputact="ccCrashResponsePreview"></label>`).join('');
   return `<div class="ccc-split" style="margin-top:6px"><div class="fhint" style="color:var(--or,#e67e22)">الدفعة ${esc(date)} لا تحتوي إلا على ${have} من ${num(reportedQty)} المبلّغ عنها — وزّع الكمية على الدفعات التي أُخذت منها فعلاً.<br/>Batch ${esc(date)} holds only ${have} of the ${num(reportedQty)} reported — spread the quantity over the batches it was really taken from.</div>${rows}</div>`;
 }
 

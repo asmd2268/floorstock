@@ -16,10 +16,6 @@ test('the panel appears only when the reported date cannot cover the report', ()
   assert.match(html, /value="1" data-date="2027-12-31"/);
 });
 
-test('inputs start disabled for a line marked unavailable', () => {
-  assert.match(splitPanelHtml(bicarb, '2028-01-30', 2, { esc, disabled: true }), /disabled data-inputact/);
-});
-
 test('what the pharmacist typed is read back as parts above zero', () => {
   const inputs = [{ value: '1', dataset: { date: '2028-01-30' } }, { value: '0', dataset: { date: '2027-12-31' } }, { value: '', dataset: { date: '2030-01-01' } }, { value: '1.5', dataset: { date: '2029-01-01T00:00' } }];
   assert.deepEqual(readSources(inputs), [{ expiry: '2028-01-30', qty: 1 }, { expiry: '2029-01-01', qty: 1.5 }]);

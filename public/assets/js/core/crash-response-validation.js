@@ -51,16 +51,16 @@ export function crashResponseRowIssue(plan, {
   const result = num(present) - removing + replacing;
   const unavailable = !!(plan && plan.unavailable);
   const sources = Array.isArray(plan && plan.sources) ? plan.sources.filter((part) => num(part && part.qty) > 0) : [];
-  const splitting = sources.length > 0 && !unavailable && !alreadyDeducted;
+  const splitting = sources.length > 0 && !alreadyDeducted;
 
   let error = splitting ? splitIssue(sources, reported, quantityAtDate) : '';
   if (error) {
     /* a refused split is reported as it is */
-  } else if (!splitting && !unavailable && !alreadyDeducted && !(plan && plan.sourceExpiry) && reported > 0 && datedBatchCount > 0) {
+  } else if (!splitting && !alreadyDeducted && !(plan && plan.sourceExpiry) && reported > 0 && datedBatchCount > 0) {
     error = 'Choose the batch this quantity is deducted from. / اختر الدفعة التي تُخصم منها الكمية.';
-  } else if (!splitting && !unavailable && !alreadyDeducted && datedBatchCount > 0 && reported > 0 && quantityAtExpiry < reported) {
+  } else if (!splitting && !alreadyDeducted && datedBatchCount > 0 && reported > 0 && quantityAtExpiry < reported) {
     error = 'The reported expiry no longer has enough quantity to deduct.';
-  } else if (!splitting && !unavailable && !alreadyDeducted && datedBatchCount > 0 && reported === 0 && removing > 0 && quantityAtExpiry < removing) {
+  } else if (!splitting && !alreadyDeducted && datedBatchCount > 0 && reported === 0 && removing > 0 && quantityAtExpiry < removing) {
     error = 'Selected batch does not have enough quantity. / الدفعة المحددة لا تحتوي على كمية كافية.';
   } else if (replacing < 0) {
     error = 'Replacement quantity cannot be negative.';

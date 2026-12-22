@@ -67,16 +67,33 @@ test('a report its date covers looks and behaves exactly as before', async ({ pa
   expect(payload.rows[0]).toMatchObject({ sourceExpiry: '2028-01-30', removeQty: 2, qty: 2 });
 });
 
-test('marking the medicine unavailable switches the batch inputs off, and unticking brings them back', async ({ page }) => {
+test('"I have none of this medicine" still takes the used units off the batches they came from', async ({ page }) => {
   await openAnswer(page, [cart([{ batchId: 'b1', expiry: '2028-01-30', qty: 1 }, { batchId: 'b2', expiry: '2027-12-31', qty: 1 }])], [report(2, '2028-01-30')]);
   const parts = page.locator('#ccc-items .ccc-split-qty');
+  await page.evaluate(() => { window.uiConfirm = async () => true; });
   await page.locator('#ccc-items .ccc-unavailable').check();
-  await expect(parts.first()).toBeDisabled();
-  await expect(parts.nth(1)).toBeDisabled();
-  await expect(page.locator('#ccc-save-btn')).toBeEnabled();
-  await page.locator('#ccc-items .ccc-unavailable').uncheck();
   await expect(parts.first()).toBeEnabled();
-  await expect(parts.first()).toHaveValue('1');
+  await expect(page.locator('#ccc-items .ccc-row-result')).toContainText('cart will hold 0 of 2');
+  await expect(page.locator('#ccc-save-btn')).toBeEnabled();
+  await page.locator('#ccc-new-seal').fill('NEW-79');
+  await page.locator('#ccc-save-btn').click();
+  await expect.poll(() => page.evaluate(() => window.__calls.length)).toBe(1);
+  const { payload } = await page.evaluate(() => window.__calls[0]);
+  expect(payload.rows[0]).toEqual({
+    itemId: 'i-bic', unavailable: true, sourceExpiry: '2028-01-30', removeQty: 2, qty: 0, expiry: '',
+    sources: [{ expiry: '2028-01-30', qty: 1 }, { expiry: '2027-12-31', qty: 1 }],
+  });
+});
+
+test('"I have none" on a report its date covers sends the single batch, as a plain deduction', async ({ page }) => {
+  await openAnswer(page, [cart([{ batchId: 'b1', expiry: '2028-01-30', qty: 2 }])], [report(2, '2028-01-30')]);
+  await page.evaluate(() => { window.uiConfirm = async () => true; });
+  await page.locator('#ccc-items .ccc-unavailable').check();
+  await page.locator('#ccc-new-seal').fill('NEW-80');
+  await page.locator('#ccc-save-btn').click();
+  await expect.poll(() => page.evaluate(() => window.__calls.length)).toBe(1);
+  const { payload } = await page.evaluate(() => window.__calls[0]);
+  expect(payload.rows[0]).toEqual({ itemId: 'i-bic', unavailable: true, sourceExpiry: '2028-01-30', removeQty: 2, qty: 0, expiry: '' });
 });
 
 test('the department is told, not blocked, when it reports more than the chosen date holds', async ({ page }) => {
