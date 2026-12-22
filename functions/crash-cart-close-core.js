@@ -66,16 +66,47 @@ function addDatedQuantity(item, expiry, qty, reportId) {
   item.batches = batches;
 }
 
+/* A deduction that comes off more than one batch: [{ expiry, qty }, ...].
+
+   A cart can hold the same medicine under two expiry dates, and a department can
+   report more than the one date they named still holds. The pharmacist then says
+   which batches the quantity really came from. Returns null when the row names
+   no batches (the single-batch path above applies), otherwise the parts with
+   repeated dates merged, so one batch is never checked twice against the same
+   stock. */
+const MAX_SOURCES = 20;
+function cleanSources(value, itemName) {
+  if (!Array.isArray(value) || !value.length) return null;
+  if (value.length > MAX_SOURCES) throw new Error(`${itemName}: too many batches in one deduction.`);
+  const byDate = new Map();
+  value.forEach((part) => {
+    const expiry = dateKey(part && part.expiry);
+    const qty = number(part && part.qty);
+    if (qty < 0) throw new Error(`${itemName}: a batch quantity cannot be negative.`);
+    if (qty === 0) return;
+    if (!expiry) throw new Error(`${itemName}: every batch in a split deduction needs an expiry date.`);
+    byDate.set(expiry, (byDate.get(expiry) || 0) + qty);
+  });
+  if (!byDate.size) return null;
+  return Array.from(byDate, ([expiry, qty]) => ({ expiry, qty }));
+}
+
 function itemTotalFromBatches(item) {
   return (Array.isArray(item.batches) ? item.batches : []).reduce((total, batch) => total + number(batch.qty), 0);
 }
 
 /* rows: what the pharmacist decided, one per cart item they touched
      itemId        the cart item
-     unavailable   true  -> nothing replaced; the cart stays short of it
+     unavailable   true  -> nothing replaced; the cart stays short of it. What the
+                   department used still leaves the cart, so removeQty and the
+                   batch it comes off apply to this row exactly as to any other.
      sourceExpiry  the batch the reported quantity comes off (when not deducted
                    at report time)
      removeQty     how much to take off that batch
+     sources       optional [{ expiry, qty }]: the same deduction spread over
+                   several batches. Their quantities must add up to removeQty.
+                   Without it the single sourceExpiry above applies, exactly as
+                   before, so an older page keeps working.
      qty/expiry    the replacement quantity and the date it carries */
 function closeCrashCartReport({ carts, reports, reportId, seal, note, rows, actor, stamp }) {
   const nextCarts = clone(Array.isArray(carts) ? carts : []);
@@ -100,13 +131,26 @@ function closeCrashCartReport({ carts, reports, reportId, seal, note, rows, acto
 
     const unavailable = row.unavailable === true;
     const replacementQty = unavailable ? 0 : number(row.qty);
-    const removeQty = alreadyDeducted || unavailable ? 0 : number(row.removeQty);
+    /* An unavailable medicine is not replaced, but the units the department used are still gone from
+       the cart. A line that names nothing to take off (removeQty 0: a medicine left untouched)
+       deducts nothing. */
+    const removeQty = alreadyDeducted ? 0 : number(row.removeQty);
     if (replacementQty < 0) throw new Error(`${item.name || 'Medicine'}: a replacement quantity cannot be negative.`);
 
+    let sources = null;
     if (removeQty > 0) {
-      const source = dateKey(row.sourceExpiry);
-      if (!source) throw new Error(`${item.name || 'Medicine'}: choose the batch this quantity is deducted from.`);
-      removeFromExpiry(item, source, removeQty);
+      sources = cleanSources(row.sources, item.name || 'Medicine');
+      if (sources) {
+        const total = sources.reduce((sum, part) => sum + part.qty, 0);
+        if (Math.abs(total - removeQty) > 0.000001) {
+          throw new Error(`${item.name || 'Medicine'}: the batches add up to ${total}, but the quantity being deducted is ${removeQty}.`);
+        }
+        sources.forEach((part) => removeFromExpiry(item, part.expiry, part.qty));
+      } else {
+        const source = dateKey(row.sourceExpiry);
+        if (!source) throw new Error(`${item.name || 'Medicine'}: choose the batch this quantity is deducted from.`);
+        removeFromExpiry(item, source, removeQty);
+      }
     }
     if (replacementQty > 0) addDatedQuantity(item, row.expiry, replacementQty, report.id);
 
@@ -125,7 +169,8 @@ function closeCrashCartReport({ carts, reports, reportId, seal, note, rows, acto
       name: String(item.name || ''),
       unavailable,
       action: unavailable ? 'add' : 'replace',
-      sourceExpiry: removeQty > 0 ? dateKey(row.sourceExpiry) : '',
+      sourceExpiry: removeQty > 0 ? (sources ? sources[0].expiry : dateKey(row.sourceExpiry)) : '',
+      ...(sources ? { sources } : {}),
       reportedQty: removeQty,
       qty: replacementQty,
       expiry: replacementQty > 0 ? dateKey(row.expiry) : '',
@@ -161,6 +206,7 @@ function closeCrashCartReport({ carts, reports, reportId, seal, note, rows, acto
 
 module.exports = {
   closeCrashCartReport,
+  cleanSources,
   removeFromExpiry,
   addDatedQuantity,
   itemTotalFromBatches,
