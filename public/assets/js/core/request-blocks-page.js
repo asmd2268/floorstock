@@ -14,12 +14,13 @@
 
 import { fsE, fsEsc } from './dom-utils.js?v=b2909b7f46';
 import { installActions } from './delegated-actions.js?v=078b8d25e6';
+import { expiredStockForDepartment } from './expired-stock-block-policy.js?v=d8c2bc4732';
 import {
   REQUEST_RECEIVE_BLOCKS_KEY,
   applyBlockMode,
   summarizeDepartmentBlocks,
   normalizeBlockSettings,
-} from './request-receive-block-policy.js?v=2853c92f9b';
+} from './request-receive-block-policy.js?v=37871a9631';
 
 const LIST = 'request-blocks-list';
 const BULK = 'request-blocks-bulk';
@@ -46,6 +47,7 @@ function departments() {
 function statusBadge(row) {
   if (row.source === 'manual') return '<span class="badge brd">🚫 Blocked by pharmacy / ممنوع من الصيدلية</span>';
   if (row.source === 'auto') return '<span class="badge byl">📥 Blocked — last order not received / ممنوع — لم يستلم آخر طلبية</span>';
+  if (row.source === 'expired') return '<span class="badge byl">⌛ Blocked — expired stock in inventory / ممنوع — مخزون فيه أصناف منتهية</span>';
   if (row.mode === 'allow' && row.awaitingReceipt) return '<span class="badge bbl">✓ Allowed despite unreceived order / مسموح رغم عدم الاستلام</span>';
   if (row.mode === 'allow') return '<span class="badge bbl">✓ Allowed (exception) / مسموح (استثناء)</span>';
   return '<span class="badge bgn">✓ Can order / يستطيع الطلب</span>';
@@ -82,10 +84,13 @@ export function renderRequestBlocks() {
   }
 
   const settings = normalizeBlockSettings(readSettings());
+  const expiredCounts = {};
+  departments().forEach((department) => { expiredCounts[String(department.id)] = expiredStockForDepartment(department.id).length; });
   const rows = summarizeDepartmentBlocks({
     departments: departments(),
     requests: typeof globalThis.gr === 'function' ? globalThis.gr() || [] : [],
     settings,
+    expiredCounts,
   });
   const bulk = fsE(BULK);
   if (bulk) bulk.style.display = '';

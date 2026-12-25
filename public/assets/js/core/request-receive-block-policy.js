@@ -95,17 +95,22 @@ export function deriveReceiveBlock({ requests = [], departmentId = '', settings 
 }
 
 /* What one department's row on the management page shows, for every department. */
-export function summarizeDepartmentBlocks({ departments = [], requests = [], settings = null } = {}) {
+export function summarizeDepartmentBlocks({ departments = [], requests = [], settings = null, expiredCounts = null } = {}) {
   return (Array.isArray(departments) ? departments : []).map((department) => {
     const departmentId = String((department && department.id) || '');
     const state = deriveReceiveBlock({ requests, departmentId, settings });
     const last = findLastFulfilledRequest(requests, departmentId);
+    /* Expired stock on the department's own list (expired-stock-block-policy.js) stops an
+       automatic department that is otherwise free to order; allow and block are unaffected. */
+    const expiredCount = Math.max(0, Number(expiredCounts && expiredCounts[departmentId]) || 0);
+    const expiredBlocked = !state.blocked && state.mode === 'auto' && expiredCount > 0;
     return {
       departmentId,
       name: String((department && (department.name || department.nameEn)) || departmentId),
       mode: state.mode,
-      blocked: state.blocked,
-      source: state.source,
+      blocked: state.blocked || expiredBlocked,
+      source: expiredBlocked ? 'expired' : state.source,
+      expiredCount,
       awaitingReceipt: !!(last && isAwaitingReceipt(last)),
       lastRequestId: last ? String(last.id || '') : '',
     };

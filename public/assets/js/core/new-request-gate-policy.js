@@ -1,4 +1,5 @@
-import { deriveReceiveBlock } from './request-receive-block-policy.js?v=2853c92f9b';
+import { deriveReceiveBlock } from './request-receive-block-policy.js?v=37871a9631';
+import { deriveExpiredStockBlock } from './expired-stock-block-policy.js?v=d8c2bc4732';
 
 export function isPendingDepartmentRequest(request) {
   return Boolean(
@@ -40,6 +41,7 @@ export function deriveNewRequestGateState({
   monthlyLimit = null,
   monthlyUsed = 0,
   blockSettings = null,
+  expiredStock = [],
 } = {}) {
   if (!isDepartment) {
     return {
@@ -87,6 +89,20 @@ export function deriveNewRequestGateState({
       source: receiveBlock.source,
       reasonAr: receiveBlock.reasonAr,
       reasonEn: receiveBlock.reasonEn,
+    };
+  }
+
+  /* Then the stock itself: expired batches on the department's own list. The pharmacy's
+     setting for the department (allow) overrides this the same way it does the receipt rule. */
+  const expiredBlock = deriveExpiredStockBlock({ expired: expiredStock, mode: receiveBlock.mode });
+  if (expiredBlock.blocked) {
+    return {
+      blocked: true,
+      kind: 'expired-stock',
+      source: expiredBlock.source,
+      expiredItems: expiredBlock.items,
+      reasonAr: expiredBlock.reasonAr,
+      reasonEn: expiredBlock.reasonEn,
     };
   }
 
