@@ -14,7 +14,7 @@
 
 import { fsE, fsEsc } from './dom-utils.js?v=b2909b7f46';
 import { installActions } from './delegated-actions.js?v=078b8d25e6';
-import { expiredStockForDepartment } from './expired-stock-block-policy.js?v=d8c2bc4732';
+import { expiredStockForDepartment } from './expired-stock-block-policy.js?v=39dd810891';
 import {
   REQUEST_RECEIVE_BLOCKS_KEY,
   applyBlockMode,

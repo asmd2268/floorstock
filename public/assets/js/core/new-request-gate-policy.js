@@ -1,5 +1,5 @@
 import { deriveReceiveBlock } from './request-receive-block-policy.js?v=37871a9631';
-import { deriveExpiredStockBlock } from './expired-stock-block-policy.js?v=d8c2bc4732';
+import { deriveExpiredStockBlock } from './expired-stock-block-policy.js?v=39dd810891';
 
 export function isPendingDepartmentRequest(request) {
   return Boolean(
@@ -101,6 +101,7 @@ export function deriveNewRequestGateState({
       kind: 'expired-stock',
       source: expiredBlock.source,
       expiredItems: expiredBlock.items,
+      expiredNames: expiredBlock.names,
       reasonAr: expiredBlock.reasonAr,
       reasonEn: expiredBlock.reasonEn,
     };

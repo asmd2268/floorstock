@@ -24,7 +24,12 @@ async function openNewRequest(page, rows, settings) {
 test('an expired batch blocks the new request page and names the medicine', async ({ page }) => {
   const state = await openNewRequest(page, [{ id: 'e1', medId: 'med-a', expiry: past, qty: 3 }]);
   expect(state).toEqual({ kind: 'expired-stock', blocked: true, locked: true });
-  await expect(page.locator('#r670-new-request-gate-warning')).toContainText('Medication A');
+  /* Arabic message, then the names once, then the English message */
+  const lines = await page.locator('#r670-new-request-gate-warning > div').allTextContents();
+  expect(lines).toHaveLength(3);
+  expect(lines[0]).toMatch(/الأسفل/);
+  expect(lines[1]).toBe('Medication A');
+  expect(lines[2]).toMatch(/medicines above/);
 });
 
 test('deleting the expired date opens the page again', async ({ page }) => {

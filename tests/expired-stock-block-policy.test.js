@@ -54,20 +54,27 @@ test('todayKey is the local calendar date', () => {
   assert.equal(todayKey(new Date(2026, 0, 1, 0, 0)), '2026-01-01');
 });
 
-test('the block names the expired medicines in both languages and caps the list', () => {
+test('the names are listed once, capped, and neither message carries them', () => {
   const expired = find(['m1', 'm2', 'm3', 'm4'].map((medId) => ({ medId, date: '2026-01-01' })));
   const block = deriveExpiredStockBlock({ expired });
   assert.equal(block.blocked, true);
   assert.equal(block.source, 'expired');
-  assert.match(block.reasonEn, /expired stock: Ceftriaxone, Insulin, Paracetamol and 1 more/);
-  assert.match(block.reasonAr, /منتهية الصلاحية .*وحدة|منتهية الصلاحية/);
-  assert.match(block.reasonAr, /و1 أخرى/);
-  assert.equal(deriveExpiredStockBlock({ expired: expired.slice(0, 1) }).reasonEn.includes('more'), false);
+  assert.equal(block.names, 'Ceftriaxone, Insulin, Paracetamol +1');
+  assert.match(block.reasonAr, /منتهية الصلاحية/);
+  assert.match(block.reasonAr, /الأسفل/);
+  assert.match(block.reasonEn, /medicines above/);
+  [block.reasonAr, block.reasonEn].forEach((text) => {
+    assert.equal(text.includes('\n'), false);
+    assert.equal(/Insulin|Paracetamol/.test(text), false);
+  });
+  assert.equal(/[\u0600-\u06FF]/.test(block.reasonEn), false, 'the English message has no Arabic');
+  assert.equal(/[a-z]/i.test(block.reasonAr), false, 'the Arabic message has no English');
+  assert.equal(deriveExpiredStockBlock({ expired: expired.slice(0, 1) }).names, 'Ceftriaxone');
 });
 
 test('two expired batches of one medicine are one name in the message', () => {
   const block = deriveExpiredStockBlock({ expired: find([{ medId: 'm1', date: '2026-01-01' }, { medId: 'm1', date: '2026-02-01' }]) });
-  assert.equal((block.reasonEn.match(/Paracetamol/g) || []).length, 1);
+  assert.equal(block.names, 'Paracetamol');
 });
 
 test('nothing expired, no block; the pharmacy can allow a department despite expired stock', () => {
@@ -98,7 +105,7 @@ test('expired stock stops a department ordering, and says why', () => {
   assert.equal(state.blocked, true);
   assert.equal(state.kind, 'expired-stock');
   assert.equal(state.expiredItems.length, 1);
-  assert.match(state.reasonEn, /Paracetamol/);
+  assert.equal(state.expiredNames, 'Paracetamol');
 });
 
 test('without expired stock the gate is open exactly as before', () => {

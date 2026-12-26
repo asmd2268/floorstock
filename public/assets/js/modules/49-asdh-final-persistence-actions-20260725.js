@@ -367,7 +367,7 @@ window.addEventListener('beforeunload',function(e){if(!dirty)return;e.preventDef
 })();
 
 // --- Merged from 63-r668-request-lock-drafts-and-session-defaults.js (Phase 6 consolidation) ---
-import { deriveNewRequestGateState } from '../core/new-request-gate-policy.js?v=359e646ffb';import { expiredStockForDepartment } from '../core/expired-stock-block-policy.js?v=d8c2bc4732';import { REQUEST_RECEIVE_BLOCKS_KEY } from '../core/request-receive-block-policy.js?v=37871a9631';
+import { deriveNewRequestGateState } from '../core/new-request-gate-policy.js?v=b78785bc37';import { expiredStockForDepartment } from '../core/expired-stock-block-policy.js?v=39dd810891';import { REQUEST_RECEIVE_BLOCKS_KEY } from '../core/request-receive-block-policy.js?v=37871a9631';
 import { saveReceivedExpiry } from '../core/receive-expiry-dialog.js?v=188c01c040';
 import { currentExpiryThresholds } from '../core/expiry-thresholds.js?v=c226ecff7d';
 import { crashCartSealInfo, crashCartSealLabel } from '../core/crash-cart-seal-info.js?v=1d24b15bf6';
@@ -440,9 +440,9 @@ function renderGateWarning(state){
   warning.id='r670-new-request-gate-warning';
   warning.className='r18-request-limit-warn blocked';
   warning.style.whiteSpace='normal';
-  var ar=document.createElement('div');ar.dir='rtl';ar.textContent=(state.kind==='pending'?'⏳ ':state.kind==='receive-block'?'📥 ':state.kind==='expired-stock'?'⌛ ':'🚫 ')+(state.reasonAr||'');
-  var en=document.createElement('div');en.dir='ltr';en.style.marginTop='5px';en.textContent=state.reasonEn||'';
-  warning.appendChild(ar);warning.appendChild(en);
+  function gateLine(text,dir){var row=document.createElement('div');row.dir=dir;row.textContent=text;return row}
+  var ar=gateLine((state.kind==='pending'?'⏳ ':state.kind==='receive-block'?'📥 ':state.kind==='expired-stock'?'⌛ ':'🚫 ')+(state.reasonAr||''),'rtl'),en=gateLine(state.reasonEn||'','ltr'),names=state.expiredNames?gateLine(state.expiredNames,'ltr'):null;en.style.marginTop='5px';if(names){names.style.cssText='margin-top:5px;font-weight:700';}
+  warning.appendChild(ar);if(names)warning.appendChild(names);warning.appendChild(en);
   host.insertAdjacentElement('beforebegin',warning);
 }
 function applyNewRequestGate(){

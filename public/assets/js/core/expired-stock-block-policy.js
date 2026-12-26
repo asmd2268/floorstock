@@ -79,13 +79,15 @@ export function deriveExpiredStockBlock({ expired = [], mode = 'auto' } = {}) {
   if (mode === 'allow') return { blocked: false, source: 'exception', items };
   if (!items.length) return { blocked: false, source: 'none', items };
   const { shown, more } = listed(items);
-  const ar = shown.join('، ') + (more ? ` و${more} أخرى` : '');
-  const en = shown.join(', ') + (more ? ` and ${more} more` : '');
+  /* The Arabic message, the medicine names (once, on a line of their own), then the
+     English message: Arabic and English never share a line, which scrambles its order. */
+  const names = shown.join(', ') + (more ? ` +${more}` : '');
   return {
     blocked: true,
     source: 'expired',
     items,
-    reasonAr: `لا يمكنكم إنشاء طلب جديد لوجود أصناف منتهية الصلاحية في مخزون القسم: ${ar}. أخرجوا الدفعات المنتهية من قائمة الصلاحية (احذفوا تاريخها أو سجّلوا كميتها صفراً) ثم حاولوا مرة أخرى.`,
-    reasonEn: `You cannot create a new request while your inventory holds expired stock: ${en}. Remove the expired batches from your expiry list (delete the date), then try again.`,
+    names,
+    reasonAr: 'لا يمكنكم إنشاء طلب جديد لوجود أصناف منتهية الصلاحية في مخزون القسم، وهي الأدوية الموضحة في الأسفل. أخرجوا الدفعات المنتهية من قائمة الصلاحية (احذفوا تاريخها) ثم حاولوا مرة أخرى.',
+    reasonEn: 'You cannot create a new request while your inventory holds expired stock, listed in the medicines above. Remove the expired batches from your expiry list (delete the date), then try again.',
   };
 }
