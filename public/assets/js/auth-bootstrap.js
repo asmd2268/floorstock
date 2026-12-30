@@ -15,4 +15,4 @@ const bind = () => {
   }, { capture: true });
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind, { once: true }); else bind();
-import('./main.js?v=b5dcc80896').catch(console.error);
+import('./main.js?v=68af0b460a').catch(console.error);
