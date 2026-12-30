@@ -260,7 +260,7 @@ function renderCtlDepartments(){ctlEnhInstallActions(document.body);
     });
   });
   el('ctl-dept-alerts').innerHTML=alerts.length
-    ?'<div class="alert-banner">⚠ '+alerts.map(function(a){return esc(a.name)+' ('+(a.days<=0?'expired '+Math.abs(a.days)+'d':a.days+'d')+')'}).join(' · ')+'</div>'
+    ?'<div class="alert-banner">⚠ '+alerts.map(function(a){return esc(a.name)+' ('+(a.days<0?'expired '+Math.abs(a.days)+'d':a.days===0?'expires today':a.days+'d')+')'}).join(' · ')+'</div>'
     :'';
 
   el('ctl-dept-table').innerHTML=list.length?list.map(function(x,i){

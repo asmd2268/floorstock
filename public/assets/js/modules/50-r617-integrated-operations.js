@@ -586,7 +586,7 @@ function acc2ExpiryAlertBanner(deptId){
     if(a.expiryDate)dates.push({med:a.medName,date:a.expiryDate});
     (a.expiryBatches||[]).concat(acc2GetExpiryBatches(a.id)).forEach(function(b){if(b.date)dates.push({med:a.medName,date:b.date})});
     dates.forEach(function(d){
-      if(d.date<=today)expired.push(d);
+      if(d.date<today)expired.push(d);
       else if(d.date<=soonStr)expiringSoon.push(d);
     });
   });

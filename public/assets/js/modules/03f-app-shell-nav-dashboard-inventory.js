@@ -424,10 +424,10 @@ function renderDash(){
     });
   });
   var alertHtml='';
-  var expired=expAlerts.filter(function(e){return e.days<=0});
-  var urgent=expAlerts.filter(function(e){return e.days>0&&e.days<=7});
+  var expired=expAlerts.filter(function(e){return e.days<0});
+  var urgent=expAlerts.filter(function(e){return e.days>=0&&e.days<=7});
   var soon=expAlerts.filter(function(e){return e.days>7});
-  function groupedExpiry(items,withDays){var groups={};items.forEach(function(e){(groups[e.dept]||(groups[e.dept]=[])).push(e)});return Object.keys(groups).map(function(dept){var names=groups[dept].map(function(e){return e.name+(withDays?' ('+e.days+'d)':'')});return '<span style="display:block;margin-top:3px"><b>'+dept+':</b> '+names.join(', ')+'</span>'}).join('')}
+  function groupedExpiry(items,withDays){var groups={};items.forEach(function(e){(groups[e.dept]||(groups[e.dept]=[])).push(e)});return Object.keys(groups).map(function(dept){var names=groups[dept].map(function(e){return e.name+(withDays?' ('+(e.days===0?'today / اليوم':e.days+'d')+')':'')});return '<span style="display:block;margin-top:3px"><b>'+dept+':</b> '+names.join(', ')+'</span>'}).join('')}
   if(expired.length)alertHtml+='<div class="alert-banner">🚨 <b>'+expired.length+' medications EXPIRED:</b>'+groupedExpiry(expired,false)+'</div>';
   if(urgent.length)alertHtml+='<div class="alert-banner">⚠ <b>'+urgent.length+' expiring within 7 days:</b>'+groupedExpiry(urgent,true)+'</div>';
   if(soon.length)alertHtml+='<div class="alert-banner-y">🔔 <b>'+soon.length+' expiring soon:</b>'+groupedExpiry(soon,true)+'</div>';

@@ -201,7 +201,7 @@ function acc3ExpiryAlertBanner(deptId){
     if(a.expiryDate)dates.push({med:a.medName,date:a.expiryDate});
     var deptExpiryRec=(rows('accountability_expiry_batches_v1')||[]).find(function(x){return String(x.assignmentId)===String(a.id)});
     (a.expiryBatches||[]).concat(deptExpiryRec?deptExpiryRec.batches||[]:[]).forEach(function(b){if(b&&b.date)dates.push({med:a.medName,date:b.date})});
-    dates.forEach(function(d){if(d.date<=today)expired.push(d);else if(d.date<=soonStr)expiringSoon.push(d)});
+    dates.forEach(function(d){if(d.date<today)expired.push(d);else if(d.date<=soonStr)expiringSoon.push(d)});
   });
   var html='';
   if(expired.length)html+='<div class="alert-banner" style="margin-bottom:8px">🔴 Expired batches / دفعات منتهية الصلاحية: '+expired.map(function(d){return '<b>'+esc(d.med)+'</b> ('+acc2FmtDate(d.date)+')'}).join(' · ')+'</div>';
@@ -252,7 +252,7 @@ function acc3DeptPlanView(deptId){acc3InstallActions(document.body);
         var allBatches=(asgn?asgn.expiryBatches||[]:[]).concat(deptExRec?deptExRec.batches||[]:[]);
         if(asgn&&allBatches.length){
           var today=todayStr();
-          var hasExpired=allBatches.some(function(b){return b.date&&b.date<=today});
+          var hasExpired=allBatches.some(function(b){return b.date&&b.date<today});
           expiryHtml='<div style="font-size:11px;margin-top:2px;opacity:.75">'+(hasExpired?'🔴':'📅')+' Exp: '+allBatches.map(function(b){return acc2FmtDate(b.date||'—')+(b.qty?'('+b.qty+')':'')}).join(', ')+'</div>';
         }
         return '<div style="border:1px solid var(--br);border-radius:4px;padding:7px 10px;margin-bottom:5px">'+
